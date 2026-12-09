@@ -514,7 +514,5 @@ Acknowledgements
 
 Want to thank Fantix a uvloop maintainer and author 
 for the original private discussion as well as Andrew Svetlov
-for calling out the apparent problem years ago and Vizonex
-for the research done of this problem and attempting to come up
-with a reasonable solution.
+for calling out the apparent problem years ago.
 
