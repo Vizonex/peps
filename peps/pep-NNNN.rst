@@ -1,5 +1,5 @@
 PEP: 
-Title: Public C-API for Asyncio Module Functions at Related Objects
+Title: Public C-API for Asyncio Module Functions and Related Objects
 Author: Vizonex <VizonexBusiness@gmail.com>
 Status: Draft
 Type: Standards Track
