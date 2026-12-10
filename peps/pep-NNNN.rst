@@ -12,27 +12,27 @@ Abstract
 ========
 
 This PEP proposes enhancements to the ``Asyncio`` ecosystem
-which includes a C-API Caspule from the underlying ``_asyncio``
-module which functions provided to enchance performances related 
+which includes a C-API Capsule from the underlying ``_asyncio``
+module which functions provided to enhance performances related 
 to ``Task`` and ``Future`` objects and other apis belonging to the 
 ``_asyncio`` module.
 
 In particular it is proposed that ``Future`` and ``Task`` objects
-should be provided with a C-API along with funcitons to improve 
-the capabilities and performances realted to eventloops. This 
-proposal is unrelated to :pep:`852` but seeks to enchance the 
-performace of asyncio code in other ways by establishing a strong
+should be provided with a C-API along with functions to improve 
+the capabilities and performances related to eventloops. This 
+proposal is unrelated to :pep:`852` but seeks to enhance the 
+performance of asyncio code in other ways by establishing a strong
 compatibility layer for low level asyncio code.
 
 Motivation
 ==========
 
 Existing Third Party projects have been made for enhancing
-asyncio's performance using lower level langauges such as 
+asyncio's performance using lower level languages such as 
 ``Zig`` and ``Cython`` and Rust via ``PyO3`` and possibly ``CPython`` itself
 each of them have no strong compatibility 
 layers for making ``Future`` or ``Task`` and more easily 
-accessible in lower level langauges. 
+accessible in lower level languages. 
 
 - `aiofastnet <https://github.com/aio-libs/aiofastnet>`__
 - `blazio <https://github.com/lalinsky/blazio>`__
@@ -47,7 +47,7 @@ accessible in lower level langauges.
 - `zuvloop <https://github.com/Kludex/zuvloop>`__
 
 
-Rewriting Task Objects and Future Objects is a bad approch
+Rewriting Task Objects and Future Objects is a bad approach
 ----------------------------------------------------------
 
 A maintainer has attempted speed up an eventloop down to even 
@@ -61,7 +61,7 @@ multiple reasons.
     `winloop<https://github.com/Vizonex/Winloop/pull/164>`__
     using a Cython. While this is useful it comes at the 
     cost of not being able to ran at it's highest possible
-    performace as it is treated as a Pure Python Future 
+    performance as it is treated as a Pure Python Future 
     rather than one written in CPython itself.
 
 - Another Pull Request trying to statically cast objects
@@ -71,14 +71,14 @@ multiple reasons.
     but with the downside of costlier calls and performance
     because no C-API calls exist for them yet.
 
-- Subclassing is a useful approch but still lacks
+- Subclassing is a useful approach but still lacks
     performance due to needing to still invoke upon
     python calls rather than ones written out in C.
 
-- Attemping to subclassing Task objects with custom 
+- Attempting to subclassing Task objects with custom 
     stepping mechanisms as outlined by this 
     `pull request <https://github.com/Vizonex/Winloop/pull/170>`__
-    which attempts to use a different less costly approch
+    which attempts to use a different less costly approach
     than calling ``loop.call_soon`` every time.
 
 
@@ -94,7 +94,7 @@ The Following Objects, Functions and Asyncio Exceptions should
 be made pubically available through an ``asyncio.h`` file
 which should be located in the same location as ``datetime.h``
 in later updates of python. It shall be attached under the 
-``PyAsyncioAPI`` capsule name. Ease of access to said Caspule 
+``PyAsyncioAPI`` capsule name. Ease of access to said Capsule 
 can be established off the already existing C ``_asyncio`` module.
 
 
@@ -102,7 +102,7 @@ can be established off the already existing C ``_asyncio`` module.
 Asyncio Functions and Extensions
 --------------------------------
 
-Other asyncio c-api functions shall include the following functons
+Other asyncio c-api functions shall include the following functions
 these functions to allow :c:type:`PyFutureObject` and :c:type:`PyTaskObject`
 types to be safely subclassed.
 
@@ -200,7 +200,7 @@ all the other items listed.
 Asyncio Future Type Objects
 ---------------------------
 Future objects shall be established from the existing ``_asyncio.Future``
-object. ``future_schedule_callbacks`` is not here because a different approch
+object. ``future_schedule_callbacks`` is not here because a different approach
 as an optional hook can be established for speeding up third-party eventloop 
 implementations.
 
@@ -222,7 +222,7 @@ implementations.
 
     Creates a new :c:type:`PyFutureObject` object. Loop attribute
     can optionally be set to ``NULL`` which shall invoke the 
-    ``_asyncio.get_event_loop`` funciton. It returns ``NULL``
+    ``_asyncio.get_event_loop`` function. It returns ``NULL``
     if an exception was raised during the creation of the object.
     A :c:type:`PyLoop_CallSoon` type can also be optionally added for the sake of
     additional performance which can replace the internal ``call_soon`` function
@@ -305,13 +305,13 @@ implementations.
 .. c:function:: int PyFuture_Check(PyObject* fut)
 
     Checks if an object is a class or subclass of :c:type:`PyFutureObject`.
-    Users should use :c:funciton:`PyAsyncio_IsFuture` if a wider 
+    Users should use :c:function:`PyAsyncio_IsFuture` if a wider 
     variety of ``Future`` & ``Task`` types can be checked.
 
 .. c:function:: int PyFuture_CheckExact(PyObject* fut)
 
-    Checks if an object is a excactly a class of :c:type:`PyFutureObject`.
-    Users should use :c:funciton:`PyAsyncio_IsFuture` if a wider 
+    Checks if an object is a exactly a class of :c:type:`PyFutureObject`.
+    Users should use :c:function:`PyAsyncio_IsFuture` if a wider 
     variety of ``Future`` & ``Task`` types can be checked.
 
 
@@ -319,11 +319,11 @@ implementations.
 Asyncio Task Type Objects
 -------------------------
 
-Task objects have a simillar api :c:type:`PyFutureObject` but it respects
-differnt things not being implemented like ``Task.set_result``, ``Task.set_exception``
+Task objects have a similar api :c:type:`PyFutureObject` but it respects
+different things not being implemented like ``Task.set_result``, ``Task.set_exception``
 which simply throw :c:type:`RuntimeError`. If users need to subclass 
 off :c:type:`PyTaskObject` users must use the approperate ``PyTask_Send`` to 
-move corutines rather than using :c:funciton:`PyFuture_SetResult` or :c:funciton:`PyFuture_SetException`
+move corutines rather than using :c:function:`PyFuture_SetResult` or :c:function:`PyFuture_SetException`
 directly. :c:function:`PyFuture_GetResult` & :c:function:`PyFuture_GetException` on the otherhand
 should be used for obtaining task results and exceptions. 
 
@@ -332,7 +332,7 @@ If Task Stepping needs lower level replicating or when a ``loop.call_soon`` func
 is considered costlier then an api for it should be provided. 
 An example of this might be using a different system to move corutines 
 such as this `pull request <https://github.com/Vizonex/Winloop/pull/170>`__
-which outlines an example of using a differnt system instead of needing to
+which outlines an example of using a different system instead of needing to
 create or make an asyncio handle for every ``Task._step`` that is called.
 
 
@@ -366,11 +366,11 @@ create or make an asyncio handle for every ``Task._step`` that is called.
         - cancelled
 
         and that the task's underlying coroutine 
-        should not be moved any futher.
+        should not be moved any further.
 
     .. c:enumerator:: PY_TASK_SEND_ERROR
 
-        Defines that an error has occured 
+        Defines that an error has occurred 
         when attempting to move the corutine.
 
 
@@ -389,10 +389,10 @@ create or make an asyncio handle for every ``Task._step`` that is called.
 
     Creates a new :c:type:`PyTaskObject`. This function can be safely
     backported for 3.11 by simply keeping ``eagar_start`` to ``0``. 
-    call_soon like with :c:funciton:`PyFuture_New` works the same way.
-    name can be optionally set to ``NULL`` if no name attachemnt is provided.
+    call_soon like with :c:function:`PyFuture_New` works the same way.
+    name can be optionally set to ``NULL`` if no name attachment is provided.
     context can be optionally set to ``NULL`` or ``Py_None`` which will invoke 
-    :c:funciton:`PyContext_CopyCurrent`. A loop paramenter likewise can also be 
+    :c:function:`PyContext_CopyCurrent`. A loop parameter likewise can also be 
     optionally provided or set as ``NULL``. 
     ``call_soon`` will still be utilized with setting the result or exception of the task 
     even when ``PyTask_Send`` has obtained a result or exception.
@@ -422,7 +422,7 @@ create or make an asyncio handle for every ``Task._step`` that is called.
 .. c:function:: PY_TASK_SEND_EVENT PyTask_Send(PyObject* task, PyObject* arg, PyTask_Wake* on_wake)
 
     A partial wrapper around ``_asyncio.Task._step``. 
-    It allows the same behaviors as :c:funciton:`PyTask_Step`
+    It allows the same behaviors as :c:function:`PyTask_Step`
     but the user must handle what must come next depending 
     on what event is returned.
 
@@ -474,14 +474,14 @@ create or make an asyncio handle for every ``Task._step`` that is called.
 .. c:function:: int PyTask_Check(PyObject* fut)
 
     Checks if an object is a class or subclass of :c:type:`PyTaskObject`.
-    Users should use :c:funciton:`PyAsyncio_IsFuture` if a wider 
+    Users should use :c:function:`PyAsyncio_IsFuture` if a wider 
     variety of ``Future`` & ``Task`` types can be checked.
 
 
 .. c:function:: int PyTask_CheckExact(PyObject* fut)
 
     Checks if an object is a direct class of :c:type:`PyTaskObject`.
-    Users should use :c:funciton:`PyAsyncio_IsFuture` if a wider 
+    Users should use :c:function:`PyAsyncio_IsFuture` if a wider 
     variety of ``Future`` & ``Task`` types can be checked.
 
 
@@ -506,7 +506,7 @@ How to Teach This
 
 The new APIs will be outlined in the C API documentation.
 A tutorial on making custom tasks and handling lower level asyncio Futures will be made 
-publically avalible in the doucmentation.
+publicly available in the documentation.
 
 
 Acknowledgements
