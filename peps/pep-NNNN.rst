@@ -193,36 +193,32 @@ all the other items listed.
 
 
 
+
 Asyncio Future Type Objects
 ---------------------------
-Future objects shall be established from the existing ``asyncio.Future``
-object. ``future_schedule_callbacks`` is not here because a different approach
-as an optional hook can be established for speeding up third-party eventloop
-implementations.
 
+Future objects are based on the existing ``_asyncio.Future``.
+The internal ``future_schedule_callbacks`` mechanism is intentionally
+omitted; an optional ``PyLoop_CallSoon`` hook is provided instead so that
+third-party event loops can supply a faster scheduling path.
 
 .. c:type:: PyFutureObject
 
-    A CPython Structure that exposes C :class:`asyncio.Future`
-    to C, it can append callbacks, set results as well as
-    exceptions. It can be subclassed for different third
-    party event loop needs to enable different performance
-    enhancements and behaviors.
-
+   C structure that exposes ``asyncio.Future`` to C. It supports adding
+   callbacks, setting results and exceptions, and can be subclassed by
+   third-party event-loop implementations.
 
 .. c:var:: PyTypeObject PyFuture_Type
 
-    The type object for :c:type:`PyFutureObject` types.
+   The type object for :c:type:`PyFutureObject`.
 
-.. c:function:: PyObject* PyFuture_New(PyObject* loop, PyLoop_CallSoon* call_soon)
+.. c:function:: PyObject *PyFuture_New(PyObject *loop, PyLoop_CallSoon *call_soon)
 
-    Creates a new :c:type:`PyFutureObject` object. Loop attribute
-    can optionally be set to ``NULL`` which shall invoke the
-    ``_asyncio.get_event_loop`` function. It returns ``NULL``
-    if an exception was raised during the creation of the object.
-    A call_soon attribute can be added either here or with
-    :c:func:`PyFuture_SetCallSoon`.
-
+   Creates a new :c:type:`PyFutureObject`. If *loop* is ``NULL``, the
+   current event loop is obtained via the same mechanism used by
+   ``asyncio.get_event_loop()``. Returns a new reference on success or
+   ``NULL`` on failure. The optional *call_soon* hook may also be set
+   later with :c:func:`PyFuture_SetCallSoon`.
 
 .. c:function:: int PyFuture_SetCallSoon(PyObject* fut, PyLoop_CallSoon* call_soon)
 
@@ -317,43 +313,28 @@ implementations.
 
 
 
+
 Asyncio Task Type Objects
 -------------------------
 
-Task objects share the majority of the ``Future`` Object C API but shall
-deliberately restrict certain operations such as ``set_result`` / ``set_exception``
-which are not included as they are not meant to be implemented.
+Task objects share most of the Future C API. Operations that are
+invalid for tasks (``set_result`` / ``set_exception``) are deliberately
+omitted.
 
-.. c:type:: PyTaskObject
+.. c:function:: PyObject *PyTask_New(PyObject *coro, PyLoop_CallSoon *call_soon,
+                                     PyObject *loop, PyObject *name,
+                                     PyObject *context, int eager_start)
 
-    A CPython Structure that exposes C :class:`asyncio.Task`
-    to C, it can append callbacks, set results as well as
-    exceptions. It can be subclassed for different third
-    party event loop needs to enable different performance
-    enhancements and behaviors.
+   Creates a new :c:type:`PyTaskObject` that will run the given coroutine
+   *coro* on *loop*.
 
+   - *coro* must be a coroutine object (native or non-native).
+   - *loop* may be ``NULL``; in that case the current event loop is used.
+   - *call_soon* is an optional performance hook (may be ``NULL``).
+   - *eager_start* may be ``0`` when eager starting is not required.
 
-.. c:var:: PyTypeObject PyTask_Type
-
-    The type object for :c:type:`PyTaskObject` types.
-
-
-.. c:function:: PyObject* PyTask_New(PyObject* coro, PyLoop_CallSoon* call_soon, PyObject* loop, PyObject* name, PyObject* context, int eagar_start)
-
-    Create a new :c:type:`PyTaskObject` that will run the given coroutine
-    *coro* on *loop*.
-
-    * *coro* must be a coroutine object (native or non-native).
-    * *loop* may be ``NULL``, in which case the current event loop is
-      obtained via the same mechanism used by
-      :func:`asyncio.get_event_loop`.
-    * *call_soon* is an optional hook (may be ``NULL``).
-      When provided they replace the default scheduling paths for
-      improved performance in alternative event-loop implementations.
-    * *eagar_start* may be set to ``0`` if eagar starting is not needed
-
-    Returns a new reference on success, or ``NULL`` on failure with an
-    exception set.
+   Returns a new reference on success, or ``NULL`` on failure with an
+   exception set.
 
 .. c:function:: int PyTask_SetCallSoon(PyObject* task, PyLoop_CallSoon* call_soon)
 
@@ -444,79 +425,62 @@ Notes on Task vs Future API
   introspection tools and ``asyncio.all_tasks`` continue to work.
 
 
-Notes on Subclassing Task and Future API
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Notes on Subclassing
+~~~~~~~~~~~~~~~~~~~~
 
-Subclassing should be allowed whith :c:type:`PyFutureObject`
-and :c:type:`PyTaskObject` types, adding ``PyLoop_CallSoon``
-**should be allowed** using :c:func:`PyFuture_SetCallSoon`
-or :c:func:`PyTask_SetCallSoon` inside of a ``tp_init`` function,
-this helps prevent defeating the purpose of subclassing
-the ``Future`` and ``Task`` objects at lower-levels while providing
-safety to the user as well as still providing optimal performance
-benefits.
-
+Subclassing of :c:type:`PyFutureObject` and :c:type:`PyTaskObject` is
+supported. A custom ``PyLoop_CallSoon`` hook may be installed inside a
+subclass's ``tp_init`` via :c:func:`PyFuture_SetCallSoon` or
+:c:func:`PyTask_SetCallSoon`. This preserves the benefits of subclassing
+while still allowing optimal low-level performance.
 
 Rejected Ideas
 ==============
 
-Custom Stepper Mechanism Setup
-------------------------------
-While adding custom steppers for stop and resume callbacks would be
-a nice addition it wasn't necessarily figured out. Subclassing
-:c:type:`PyFutureObject` on the other hand works better in theory.
-A proof of concept of what that may imply can be seen here where a custom
-`Task Object for winloop <https://github.com/Vizonex/Winloop/pull/170>`__ .
-It is a custom task that eliminates multiple higher level ``loop.call_soon``
-callbacks with. Therefore changes to the rules for how, :c:func:`PyAsyncio_RegisterTask`
-and friends work as well as type restraints are all left untouched.
+Custom stepper mechanism
+------------------------
 
-
+A fully custom stop/resume stepper was considered but ultimately rejected
+in favour of subclassing :c:type:`PyFutureObject` / :c:type:`PyTaskObject`.
+A proof-of-concept custom Task that reduces higher-level
+``loop.call_soon`` calls can be found in the
+`winloop pull request <https://github.com/Vizonex/Winloop/pull/170>`__.
 
 
 Backwards Compatibility
 =======================
 
-Backwards compatible C Modules of asyncio with older CPython releases (3.11-3.15)
-will provide Backwards compatibility as well as for GIL-enabled and GIL-disabled
-builds via under a pypi package name which should contain modified versions of the
-C ``asyncio`` with C-API Capsules described and ``asyncio.h`` packaged with it.
-This will allow for different low-level eventloop libraries start experimenting
-and distribute custom eventloops with the upcoming features.
+A PyPI package will provide backwards-compatible C modules for CPython
+3.11–3.15 (both GIL-enabled and free-threaded builds). The package will
+ship modified versions of the ``_asyncio`` module that expose the capsule
+and the ``asyncio.h`` header. This allows low-level event-loop libraries
+to experiment with the new API before it lands in a future CPython
+release.
 
-    - :c:type:`PyFutureObject` and :c:type:`PyTaskObject` are subclassed directly off
-        ``_asyncio.Task`` and ``_asyncio.Future`` with :c:type:`PyLoop_CallSoon` fields
-        added to the structure.
-
-    - :c:func:`PyTask_New` should conform to 3.11 by keeping *eagar_start* attribute at 0
-      otherwise it should raise an error as the *eagar_start* attribute doesn't exist
-      with that version.
-
+- :c:type:`PyFutureObject` and :c:type:`PyTaskObject` will be subclassable
+  from the existing ``_asyncio`` types, with an additional
+  ``PyLoop_CallSoon`` field.
+- :c:func:`PyTask_New` will treat *eager_start* as unsupported on 3.11
+  and raise an error if a non-zero value is passed.
 
 
 Security Implications
 =====================
 
-This PEP has no known security concerns.
-
+This PEP has no known security implications.
 
 How to Teach This
 =================
 
-The new APIs will be outlined in the C API documentation.
-A tutorial on making custom tasks and handling lower level
-asyncio Futures will be made publicly available in the documentation.
-
+The new APIs will be documented in the C API reference. A tutorial
+showing how to create custom Tasks and work with low-level Futures will
+be added to the documentation.
 
 Acknowledgements
 ================
 
-1. Want to thank Fantix a uvloop maintainer and author
-for the original private discussion.
-
-2. `Andrew Svetlov  <https://stackoverflow.com/a/49813099>`__
-one the authors and maintainers of aiohttp for the inspiration
-behind this propsoal.
+Thanks to Fantix (uvloop maintainer) for the original private discussion
+and to Andrew Svetlov for inspiration drawn from aiohttp.
 
 Copyright
 =========
