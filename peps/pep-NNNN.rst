@@ -512,7 +512,7 @@ Acknowledgements
 ================
 
 1. Want to thank Fantix a uvloop maintainer and author
-for the original private discussion as well as
+for the original private discussion.
 
 2. `Andrew Svetlov  <https://stackoverflow.com/a/49813099>`__
 one the authors and maintainers of aiohttp for the inspiration
