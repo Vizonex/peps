@@ -5,7 +5,6 @@ Status: Draft
 Type: Standards Track
 Created: 08-Dec-2026
 Python-Version: 3.16
-Post-History:
 
 
 Abstract
@@ -48,7 +47,7 @@ asyncio ``Task`` and ``Future`` objects.
 
 
 Rewriting Task Objects and Future Objects is a bad approach
-----------------------------------------------------------
+-----------------------------------------------------------
 
 A maintainer has attempted speed up an eventloop down to even
 resorting to rewrite the ``Future`` or try and statically cast
@@ -57,29 +56,27 @@ full on copy of the ``_asynciomodule.c`` module for versions
 between 3.9-3.16 which can be seen as dangerous and bad for
 multiple reasons.
 
-- A Pull Request Made for attempting to speed up
-    `winloop <https://github.com/Vizonex/Winloop/pull/164>`__
-    using a Cython. While this is useful it comes at the
-    cost of not being able to ran at it's highest possible
-    performance as it is treated as a Pure Python Future
-    rather than one written in CPython itself.
+    - Writing the Future object in Cython
+        A Pull Request Made for attempting to speed up `winloop <https://github.com/Vizonex/Winloop/pull/164>`__ using a Cython.
+        While this is useful it comes at the cost of not being able to ran at it's highest possible
+        performance as it is treated as a Pure Python Future
+        rather than one written in CPython itself.
 
-- Another Pull Request trying to statically cast objects
-    using multiple versions of python to try and
-    speed up Cython's ability to detect ``Task`` and
-    ``Future`` types in `winloop <https://github.com/Vizonex/Winloop/pull/192/changes>`__
-    but with the downside of costlier calls and performance
-    because no C-API calls exist for them yet.
+    - Static Casting
+        Another Pull Request trying to statically cast objects
+        using multiple versions of python to try and
+        speed up Cython's ability to detect ``Task`` and
+        ``Future`` types in `winloop <https://github.com/Vizonex/Winloop/pull/192/changes>`__
+        but with the downside of costlier calls and performance
+        because no C-API calls exist for them yet.
 
-- Subclassing is a useful approach but still lacks
-    performance due to needing to still invoke upon
-    python calls rather than ones written out in C.
 
-- Attempting to subclassing Task objects with custom
-    stepping mechanisms as outlined by this
-    `pull request <https://github.com/Vizonex/Winloop/pull/170>`__
-    which attempts to use a different less costly approach
-    than calling ``loop.call_soon`` every time.
+    - Subclassing Future Objects to make Tasks.
+        Attempting to subclassing Task objects with custom
+        stepping mechanisms as outlined by this
+        `pull request <https://github.com/Vizonex/Winloop/pull/170>`__
+        which attempts to use a different less costly approach
+        than calling ``loop.call_soon`` every time.
 
 
 This lack of an official compatibility layer is is not
@@ -121,51 +118,60 @@ types to be safely subclassed.
 
 
 .. c:function:: int PyAsyncio_RegisterTask(PyObject* task)
+
     Register a new task in asyncio to existing executed loop.
     Returns ``0`` on success and ``-1`` on failure.
 
 
 .. c:function:: int PyAsyncio_UnregisterTask(PyObject* task)
+
     Unregisters a task in asyncio from the executed loop.
-    Returns ``0`` on success and ``-1`` on failure
+    Returns ``0`` on success and ``-1`` on failure.
 
 
 .. c:function:: int PyAsyncio_RegisterEagerTask(PyObject* task)
+
     Register a new eagar task in asyncio as executed by loop.
     Returns ``0`` on success and ``-1`` on failure.
 
 
 .. c:function:: int PyAsyncio_UnregisterEagerTask(PyObject* task)
+
     Unregisters an eagar task in asyncio from the executed loop.
-    Returns ``0`` on success and ``-1`` on failure
+    Returns ``0`` on success and ``-1`` on failure.
 
 
 .. c:function:: int PyAsyncio_EnterTask(PyObject* task)
+
     Proxy of ``_asyncio._enter_task`` allowing users to subclass.
-    Returns ``0`` on success and ``-1`` on failure
+    Returns ``0`` on success and ``-1`` on failure.
 
 
 .. c:function:: int PyAsyncio_LeaveTask(PyObject* task)
-    Proxy of ``_asyncio._leave_task`` allowing users to subclass
 
-    Returns ``0`` on success and ``-1`` on failure
+    Proxy of ``_asyncio._leave_task`` allowing users to subclass
+    Returns ``0`` on success and ``-1`` on failure.
 
 
 .. c:function:: PyObject* PyAsyncio_CurrentTask(PyObject* loop)
+
     Return a currently executed task from the provided eventloop
     this can also be a custom task, C Task or a pure python task.
     Returns ``NULL`` on failure.
 
 
 .. c:function:: int PyAsyncio_IsCoroutine(PyObject* coro)
+
     Proxy of ``_asyncio.is_coroutine`` checks if an object is
     a native or non-native coroutine.
 
 .. c:function:: PyObject* PyAsyncio_AllTasks(PyObject* loop)
+
     Proxy of ``_asyncio.all_tasks`` Returns a set of all tasks for
     the loop.
 
 .. c:function:: int PyAsyncio_IsFuture(PyObject* obj)
+
     Checks if a python object is a custom, subclassed or direct
     :c:type:`PyFutureObject`.
 
@@ -178,16 +184,18 @@ Exceptions shall be attached to the ``PyAsyncioAPI`` like
 all the other items listed.
 
 .. c:var:: PyObject* PyExc_CancelledError
+
     Equivalent of ``asyncio.CancelledError``
 
 .. c:var:: PyObject* PyExc_InvalidStateError
+
     Equivalent of ``asyncio.InvalidStateError``
 
 
 
 Asyncio Future Type Objects
 ---------------------------
-Future objects shall be established from the existing ``_asyncio.Future``
+Future objects shall be established from the existing ``asyncio.Future``
 object. ``future_schedule_callbacks`` is not here because a different approach
 as an optional hook can be established for speeding up third-party eventloop
 implementations.
@@ -195,7 +203,7 @@ implementations.
 
 .. c:type:: PyFutureObject
 
-    A CPython Structure that exposes :class:`_asyncio.Future`
+    A CPython Structure that exposes C :class:`asyncio.Future`
     to C, it can append callbacks, set results as well as
     exceptions. It can be subclassed for different third
     party event loop needs to enable different performance
@@ -298,13 +306,13 @@ implementations.
 .. c:function:: int PyFuture_Check(PyObject* fut)
 
     Checks if an object is a class or subclass of :c:type:`PyFutureObject`.
-    Users should use :c:function:`PyAsyncio_IsFuture` if a wider
+    Users should use :c:func:`PyAsyncio_IsFuture` if a wider
     variety of ``Future`` & ``Task`` types can be checked.
 
 .. c:function:: int PyFuture_CheckExact(PyObject* fut)
 
     Checks if an object is a exactly a class of :c:type:`PyFutureObject`.
-    Users should use :c:function:`PyAsyncio_IsFuture` if a wider
+    Users should use :c:func:`PyAsyncio_IsFuture` if a wider
     variety of ``Future`` & ``Task`` types can be checked.
 
 
@@ -315,6 +323,19 @@ Asyncio Task Type Objects
 Task objects share the majority of the ``Future`` Object C API but shall
 deliberately restrict certain operations such as ``set_result`` / ``set_exception``
 which are not included as they are not meant to be implemented.
+
+.. c:type:: PyTaskObject
+
+    A CPython Structure that exposes C :class:`asyncio.Task`
+    to C, it can append callbacks, set results as well as
+    exceptions. It can be subclassed for different third
+    party event loop needs to enable different performance
+    enhancements and behaviors.
+
+
+.. c:var:: PyTypeObject PyTask_Type
+
+    The type object for :c:type:`PyTaskObject` types.
 
 
 .. c:function:: PyObject* PyTask_New(PyObject* coro, PyLoop_CallSoon* call_soon, PyObject* loop, PyObject* name, PyObject* context, int eagar_start)
@@ -387,25 +408,18 @@ which are not included as they are not meant to be implemented.
     Wrapper around ``_asyncio.Task.set_name``.
     It shall return ``-1`` if type check fails and ``0`` on success.
 
-.. c:function:: int PyTask_Cancel(PyObject* fut, PyObject* msg)
-
-    cancels the underlying :c:type:`PyTaskObject` type with an optional
-    message, if there is no message to provide the msg can be set to ``NULL``.
-    returns ``0`` on success and ``-1`` on error with :exc:`asyncio.InvalidStateError`
-    raised if :c:type:`PyTaskObject` has already finished or was cancelled previously.
-
 
 .. c:function:: int PyTask_Check(PyObject* fut)
 
     Checks if an object is a class or subclass of :c:type:`PyTaskObject`.
-    Users should use :c:function:`PyAsyncio_IsFuture` if a wider
+    Users should use :c:func:`PyAsyncio_IsFuture` if a wider
     variety of ``Future`` & ``Task`` types can be checked.
 
 
 .. c:function:: int PyTask_CheckExact(PyObject* fut)
 
     Checks if an object is a direct class of :c:type:`PyTaskObject`.
-    Users should use :c:function:`PyAsyncio_IsFuture` if a wider
+    Users should use :c:func:`PyAsyncio_IsFuture` if a wider
     variety of ``Future`` & ``Task`` types can be checked.
 
 
@@ -497,7 +511,15 @@ asyncio Futures will be made publicly available in the documentation.
 Acknowledgements
 ================
 
-Want to thank Fantix a uvloop maintainer and author
+1. Want to thank Fantix a uvloop maintainer and author
 for the original private discussion as well as
-`Andrew Svetlov  <https://stackoverflow.com/a/49813099>`__ one the authors and maintainers
-of aiohttp for the inspiration behind this propsoal.
+
+2. `Andrew Svetlov  <https://stackoverflow.com/a/49813099>`__
+one the authors and maintainers of aiohttp for the inspiration
+behind this propsoal.
+
+Copyright
+=========
+
+This document is placed in the public domain or under the
+CC0-1.0-Universal license, whichever is more permissive.
